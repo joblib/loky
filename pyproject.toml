@@ -28,6 +28,7 @@ classifiers=[
 dynamic = ["version"]
 
 [project.optional-dependencies]
+psutil = ["psutil"]
 tests = ["packaging", "pytest", "psutil"]
 
 [project.readme]
