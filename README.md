@@ -65,7 +65,11 @@ python setup.py install
 ```
 
 Note that `loky` has an optional dependency on [`psutil`][1] to allow early
-memory leak detections.
+memory leak detection. To install it alongside `loky`, run:
+
+```bash
+pip install 'loky[psutil]'
+```
 
 ### Usage
 

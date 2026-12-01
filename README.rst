@@ -43,7 +43,12 @@ The recommended way to install :mod:`loky` is with :mod:`pip`,
     cd loky
     python setup.py install
 
-Note that `loky` has an optional dependency on |psutil| to allow early memory leak detections.
+Note that `loky` has an optional dependency on |psutil| to allow early memory
+leak detection. To install it alongside :mod:`loky`, run:
+
+.. code:: bash
+
+    pip install 'loky[psutil]'
 
 Usage
 ~~~~~
