@@ -6,11 +6,15 @@ import signal
 import pickle
 import socket
 import multiprocessing as mp
+from collections import deque
 from multiprocessing.connection import wait
+from multiprocessing.queues import _sentinel
 from tempfile import mkstemp
+from threading import BoundedSemaphore, Condition, Lock
 
 from loky.backend import get_context
 from loky.backend.context import START_METHODS
+from loky.backend.queues import Queue
 from loky.backend.utils import kill_process_tree
 
 from .utils import (
@@ -699,6 +703,39 @@ def wait_for_handle(handle, timeout):
     if timeout is not None and timeout < 0.0:
         timeout = None
     return wait([handle], timeout)
+
+
+def test_queue_feeder_handles_pickling_index_error():
+    class Unpicklable:
+        def __reduce__(self):
+            raise IndexError("pickling failed")
+
+    bad_item = Unpicklable()
+    errors = []
+    sent = []
+    queue_sem = BoundedSemaphore(2)
+    queue_sem.acquire()
+    queue_sem.acquire()
+
+    Queue._feed(
+        deque([bad_item, "next item", _sentinel]),
+        Condition(),
+        sent.append,
+        Lock(),
+        lambda: None,
+        {},
+        False,
+        lambda exc, obj: errors.append((exc, obj)),
+        queue_sem,
+    )
+
+    assert len(errors) == 1
+    exc, obj = errors[0]
+    assert isinstance(exc, IndexError)
+    assert obj is bad_item
+    assert [pickle.loads(data) for data in sent] == ["next item"]
+    assert queue_sem.acquire(blocking=False)
+    assert not queue_sem.acquire(blocking=False)
 
 
 def _run_nested_delayed(depth, delay, event):
