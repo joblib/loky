@@ -80,6 +80,15 @@ class TestLock:
             pass
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX semaphore names")
+@pytest.mark.parametrize("primitive", ["Lock", "RLock", "Semaphore"])
+def test_loky_semaphore_namespace(primitive):
+    sem = getattr(loky_context, primitive)()
+    assert sem._semlock.name.startswith(f"/loky-{os.getpid()}-")
+    assert sem.acquire(False)
+    sem.release()
+
+
 class TestSemaphore:
     def _test_semaphore(self, sem):
         assert_sem_value_equal(sem, 2)

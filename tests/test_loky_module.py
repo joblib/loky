@@ -14,6 +14,38 @@ from loky import cpu_count
 from loky.backend.context import _MAX_WINDOWS_WORKERS
 
 
+@pytest.mark.parametrize(
+    "module", ["loky", "loky.backend", "loky.backend.synchronize"]
+)
+@pytest.mark.parametrize("custom_name", [False, True])
+def test_import_preserves_stdlib_semlock_name(module, custom_name):
+    # The test runner has already imported loky, so check a fresh interpreter.
+    code = """
+import importlib
+import sys
+from multiprocessing import synchronize
+
+original = synchronize.SemLock._make_name
+if sys.argv[2] == "True":
+    def custom_name():
+        return original()
+    synchronize.SemLock._make_name = staticmethod(custom_name)
+
+before = synchronize.SemLock._make_name
+importlib.import_module(sys.argv[1])
+assert synchronize.SemLock._make_name is before
+importlib.reload(sys.modules["loky.backend"])
+assert synchronize.SemLock._make_name is before
+"""
+    subprocess.run(
+        [sys.executable, "-c", code, module, str(custom_name)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
 def test_version():
     assert hasattr(
         loky, "__version__"
