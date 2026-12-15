@@ -734,6 +734,52 @@ class TestGetReusableExecutor(ReusableExecutorMixin):
         )
         assert not reused
 
+    @pytest.mark.parametrize("reuse", ["auto", True])
+    def test_reuse_across_executor_classes(self, reuse):
+        class FirstExecutor(_ReusablePoolExecutor):
+            pass
+
+        class SecondExecutor(_ReusablePoolExecutor):
+            pass
+
+        previous = get_reusable_executor(max_workers=2)
+        for cls in (FirstExecutor, SecondExecutor):
+            executor, reused = cls.get_reusable_executor(
+                max_workers=2, reuse=reuse
+            )
+            assert type(executor) is cls
+            assert not reused
+            assert executor is not previous
+            assert previous._flags.shutdown
+            assert executor.submit(abs, -42).result(timeout=10) == 42
+
+            same, reused = cls.get_reusable_executor(
+                max_workers=2, reuse=reuse
+            )
+            assert same is executor
+            assert reused
+            previous = executor
+
+        same, reused = _ReusablePoolExecutor.get_reusable_executor(
+            max_workers=2, reuse=reuse
+        )
+        assert same is previous
+        assert reused
+        assert get_reusable_executor(reuse=True) is previous
+        assert previous.submit(abs, -42).result(timeout=10) == 42
+
+    def test_reuse_true_with_different_executor_class(self, monkeypatch):
+        class CustomExecutor(_ReusablePoolExecutor):
+            pass
+
+        previous = get_reusable_executor(max_workers=1)
+        monkeypatch.setattr("loky.reusable_executor.cpu_count", lambda: 2)
+        executor, reused = CustomExecutor.get_reusable_executor(reuse=True)
+        assert type(executor) is CustomExecutor
+        assert not reused
+        assert executor._max_workers == 2
+        assert previous._flags.shutdown
+
     @pytest.mark.xfail(
         cloudpickle_version >= Version("0.5.4")
         and cloudpickle_version <= Version("0.7.0"),
