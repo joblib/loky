@@ -743,7 +743,7 @@ class TestGetReusableExecutor(ReusableExecutorMixin):
             pass
 
         previous = get_reusable_executor(max_workers=2)
-        for cls in (FirstExecutor, SecondExecutor, _ReusablePoolExecutor):
+        for cls in (FirstExecutor, SecondExecutor):
             executor, reused = cls.get_reusable_executor(
                 max_workers=2, reuse=reuse
             )
@@ -759,6 +759,14 @@ class TestGetReusableExecutor(ReusableExecutorMixin):
             assert same is executor
             assert reused
             previous = executor
+
+        same, reused = _ReusablePoolExecutor.get_reusable_executor(
+            max_workers=2, reuse=reuse
+        )
+        assert same is previous
+        assert reused
+        assert get_reusable_executor(reuse=True) is previous
+        assert previous.submit(abs, -42).result(timeout=10) == 42
 
     def test_reuse_true_with_different_executor_class(self, monkeypatch):
         class CustomExecutor(_ReusablePoolExecutor):

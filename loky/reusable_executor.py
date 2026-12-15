@@ -154,8 +154,10 @@ class _ReusablePoolExecutor(ProcessPoolExecutor):
         env=None,
     ):
         executor = _executor_storage.executor
-        different_class = executor is not None and type(executor) is not cls
-        if different_class:
+        incompatible_class = executor is not None and not isinstance(
+            executor, cls
+        )
+        if incompatible_class:
             reuse = False
 
         if max_workers is None:
@@ -207,8 +209,8 @@ class _ReusablePoolExecutor(ProcessPoolExecutor):
                     reason = "broken"
                 elif executor._flags.shutdown:
                     reason = "shutdown"
-                elif different_class:
-                    reason = "executor class has changed"
+                elif incompatible_class:
+                    reason = "executor class is incompatible"
                 elif executor.queue_size < max_workers:
                     # Do not reuse the executor if the queue size is too
                     # small as this would lead to limited parallelism.
