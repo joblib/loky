@@ -187,7 +187,7 @@ def _cpu_count_cgroup(os_cpu_count):
     if os.path.exists(cpu_max_fname):
         # cgroup v2
         # https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html
-        with open(cpu_max_fname) as fh:
+        with open(cpu_max_fname, encoding="ascii") as fh:
             # Parse the quota and period values
             parts = fh.read().strip().split()
             if len(parts) == 2:
@@ -201,9 +201,9 @@ def _cpu_count_cgroup(os_cpu_count):
         ):
             # cgroup v1
             # https://www.kernel.org/doc/html/latest/scheduler/sched-bwc.html#management
-            with open(cfs_quota_fname) as fh:
+            with open(cfs_quota_fname, encoding="ascii") as fh:
                 cpu_quota_us = fh.read().strip()
-            with open(cfs_period_fname) as fh:
+            with open(cfs_period_fname, encoding="ascii") as fh:
                 cpu_period_us = fh.read().strip()
         else:
             # No Cgroup CPU bandwidth limit (e.g. non-Linux platform)
@@ -332,7 +332,7 @@ def _count_physical_cores_linux(cpu_set=None):
     considered, which also collapses SMT/hyper-threading sibling logical
     CPUs that share the same physical core.
     """
-    with open("/proc/cpuinfo") as f:
+    with open("/proc/cpuinfo", encoding="locale") as f:
         cpuinfo = f.read()
 
     cores = set()

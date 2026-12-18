@@ -20,6 +20,43 @@ def test_version():
     ), "There are no __version__ argument on the loky module"
 
 
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"/sys/fs/cgroup/cpu.max": "150000 100000"},
+        {
+            "/sys/fs/cgroup/cpu/cpu.cfs_quota_us": "150000",
+            "/sys/fs/cgroup/cpu/cpu.cfs_period_us": "100000",
+        },
+    ],
+    ids=["cgroup-v2", "cgroup-v1"],
+)
+def test_cgroup_cpu_count_uses_explicit_encoding(monkeypatch, files):
+    from loky.backend import context
+
+    def open_cgroup_file(path, *, encoding=None):
+        assert encoding is not None
+        return mock_open(read_data=files[path])()
+
+    monkeypatch.setattr(context.os.path, "exists", files.__contains__)
+    monkeypatch.setattr(context, "open", open_cgroup_file, raising=False)
+    assert context._cpu_count_cgroup(8) == 2
+
+
+def test_cpuinfo_uses_explicit_encoding(monkeypatch):
+    from loky.backend import context
+
+    def open_cpuinfo(path, *, encoding=None):
+        assert path == "/proc/cpuinfo"
+        assert encoding is not None
+        return mock_open(
+            read_data="processor: 0\nphysical id: 0\ncore id: 0\n"
+        )()
+
+    monkeypatch.setattr(context, "open", open_cpuinfo, raising=False)
+    assert context._count_physical_cores_linux() == 1
+
+
 def test_cpu_count(monkeypatch):
 
     # Monkeypatch subprocess.run to simulate the absence of CIM on windows to
