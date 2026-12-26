@@ -831,3 +831,26 @@ def test_set_executable_roundtrip():
         assert spawn.get_executable() == old_exe
     finally:
         spawn.set_executable(old_exe)
+
+
+@pytest.mark.parametrize("platform", ["win32", "linux"])
+def test_set_executable_platform_conversions(monkeypatch, platform):
+    from types import SimpleNamespace
+
+    from loky.backend import spawn
+
+    monkeypatch.setattr(spawn, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(spawn, "_python_exe", spawn.get_executable())
+    path = "python-\u00e9"
+    encoded = os.fsencode(path)
+
+    for value in (path, encoded):
+        spawn.set_executable(value)
+        expected = (
+            os.fsdecode(value) if platform == "win32" else os.fsencode(value)
+        )
+        assert spawn.get_executable() == expected
+        assert type(spawn.get_executable()) is type(expected)
+
+    spawn.set_executable(None)
+    assert spawn.get_executable() is None
