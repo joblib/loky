@@ -1,18 +1,17 @@
-import time
-import pytest
 import threading
+import time
 from concurrent import futures
 from concurrent.futures._base import (
-    PENDING,
-    RUNNING,
     CANCELLED,
     CANCELLED_AND_NOTIFIED,
     FINISHED,
+    PENDING,
+    RUNNING,
 )
 
-from loky._base import Future
+import pytest
 
-from .utils import captured_stderr
+from loky._base import Future
 
 
 def create_future(state=PENDING, exception=None, result=None):
@@ -65,31 +64,29 @@ class TestsFuture:
         assert f.cancel()
         assert was_cancelled[0]
 
-    def test_done_callback_raises(self):
-        with captured_stderr() as stderr:
-            import logging
+    @pytest.mark.parametrize("error_type", [Exception, SystemExit])
+    def test_done_callback_raises(self, caplog, error_type):
+        error = error_type("foobar")
+        results = []
 
-            log = logging.getLogger("concurrent.futures")
-            log.addHandler(logging.StreamHandler())
-            raising_was_called = [False]
-            fn_was_called = [False]
+        def raising_fn(callback_future):
+            raise error
 
-            def raising_fn(callback_future):
-                raising_was_called[0] = True
-                raise Exception("foobar")
+        def fn(callback_future):
+            results.append(callback_future.result())
 
-            def fn(callback_future):
-                fn_was_called[0] = True
+        f = Future()
+        f.add_done_callback(raising_fn)
+        f.add_done_callback(fn)
+        f.set_result(5)
 
-            f = Future()
-            f.add_done_callback(raising_fn)
-            f.add_done_callback(fn)
-            f.set_result(5)
-            assert raising_was_called[0]
-            assert fn_was_called[0]
-            assert "Exception: foobar" in stderr.getvalue()
-
-            del log.handlers[:]
+        assert results == [5]
+        assert any(
+            record.name == "concurrent.futures"
+            and record.exc_info
+            and record.exc_info[1] is error
+            for record in caplog.records
+        )
 
     def test_done_callback_already_successful(self):
         callback_result = [None]
